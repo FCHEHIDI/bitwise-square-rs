@@ -1,22 +1,22 @@
-# Analyse du probleme Google et proposition d'une solution bitwise ultra-performante
+# Analysis of the Google Problem and a High-Performance Bitwise Solution
 
-Ce document presente une approche alternative et hautement performante pour resoudre le probleme du **plus grand carre de 1** dans une matrice binaire, tel qu'illustre dans la video Google *How to solve a Google coding interview question*.
+This document presents an alternative, high-performance approach to solving the **largest all-1 square** problem in a binary matrix, as illustrated in the Google video *How to solve a Google coding interview question*.
 
-L'objectif est de montrer :
+The goal is to show:
 
-- comment transformer la matrice en representation bitwise
-- comment utiliser des AND verticaux pour detecter des carres
-- comment identifier des runs de bits consecutifs
-- pourquoi cette approche est massivement plus rapide que les solutions classiques
-- comment preparer une evaluation technique stricte (benchmarks, couts CPU, robustesse)
+- how to transform the matrix into a bitwise representation
+- how to use vertical ANDs to detect squares
+- how to identify runs of consecutive set bits
+- why this approach is massively faster than classic solutions
+- how to prepare a rigorous technical evaluation (benchmarks, CPU costs, robustness)
 
-> Ce travail est destine a etre publie - l'analyse doit donc etre rigoureuse, reproductible et accompagnee de tests solides.
+> This work is intended for publication — the analysis must therefore be rigorous, reproducible, and backed by solid tests.
 
 ---
 
-## 1. Le probleme (exemple Google)
+## 1. The Problem (Google Example)
 
-La matrice utilisee dans la video est :
+The matrix used in the video is:
 
 ```
 1 1 1 0 1
@@ -25,157 +25,157 @@ La matrice utilisee dans la video est :
 1 0 1 1 1
 ```
 
-Le plus grand carre de 1 dans cet exemple est de taille **3x3**, et il apparait **deux fois** :
+The largest all-1 square in this example has side **3×3**, and it appears **twice**:
 
-- en haut-gauche
-- en bas-droite
+- top-left
+- bottom-right
 
-La solution classique (DP) fonctionne, mais nous proposons ici une approche **bitwise**, beaucoup plus proche du hardware et extremement rapide.
-
----
-
-## 2. Idee centrale : encoder chaque ligne en mot binaire
-
-Chaque ligne est convertie en un entier (`u64` dans notre implementation Rust) :
-
-```
-Ligne 0 : 1 1 1 0 1  ->  0b11101  =  29
-Ligne 1 : 1 1 1 1 1  ->  0b11111  =  31
-Ligne 2 : 1 1 1 1 1  ->  0b11111  =  31
-Ligne 3 : 1 0 1 1 1  ->  0b10111  =  23
-```
-
-Cette representation permet d'utiliser des operations bitwise en **un seul cycle CPU** pour traiter jusqu'a 64 colonnes simultanement.
+The classic DP solution works, but we propose here a **bitwise** approach, much closer to the hardware and extremely fast.
 
 ---
 
-## 3. Detection d'un carre kxk via AND vertical
+## 2. Core Idea: Encoding Each Row as a Binary Word
 
-Pour une taille de carre k, on procede ainsi :
+Each row is converted to an integer (`u64` in our Rust implementation):
 
-1. On prend un bloc de k lignes consecutives
-2. On calcule leur AND vertical : `and_row = row[i] & row[i+1] & ... & row[i+k-1]`
-3. Dans and_row, on cherche un **run de k bits consecutifs a 1**
-4. Si un tel run existe -> un carre kxk existe
+```
+Row 0 : 1 1 1 0 1  ->  0b11101  =  29
+Row 1 : 1 1 1 1 1  ->  0b11111  =  31
+Row 2 : 1 1 1 1 1  ->  0b11111  =  31
+Row 3 : 1 0 1 1 1  ->  0b10111  =  23
+```
+
+This representation allows bitwise operations in **a single CPU cycle** to process up to 64 columns simultaneously.
 
 ---
 
-## 4. Exemple complet sur la matrice Google
+## 3. Detecting a k×k Square via Vertical AND
 
-### Recherche d'un carre 4x4
+For a square of side k, the procedure is:
 
-```
-AND(lignes 0..3) = 29 & 31 & 31 & 23 = 0b10101 = 21
-```
-
-Le resultat 10101 ne contient pas 4 bits consecutifs -> pas de carre 4x4.
-
-### Recherche d'un carre 3x3
-
-**Bloc 1 : lignes 0-1-2**
-
-```
-AND(lignes 0..2) = 29 & 31 & 31 = 0b11101 = 29
-```
-
-29 (0b11101) contient un run de 3 bits consecutifs (bits 2-4) -> carre 3x3 en (0, 0).
-
-**Bloc 2 : lignes 1-2-3**
-
-```
-AND(lignes 1..3) = 31 & 31 & 23 = 0b10111 = 23
-```
-
-23 (0b10111) contient aussi un run de 3 bits consecutifs (bits 0-2) -> carre 3x3 en (1, 1).
+1. Take a block of k consecutive rows
+2. Compute their vertical AND: `and_row = row[i] & row[i+1] & ... & row[i+k-1]`
+3. In `and_row`, look for a **run of k consecutive set bits**
+4. If such a run exists → a k×k square exists
 
 ---
 
-## 5. Pourquoi cette methode est ultra-performante
+## 4. Full Example on the Google Matrix
 
-### 1. Les AND bitwise sont O(1)
+### Searching for a 4×4 Square
 
-Un AND sur 64 colonnes = **1 cycle CPU**.
+```
+AND(rows 0..3) = 29 & 31 & 31 & 23 = 0b10101 = 21
+```
 
-### 2. Pas de boucles imbriquees
+The result `10101` contains no run of 4 consecutive set bits → no 4×4 square.
 
-On ne parcourt jamais explicitement un carre kxk.
+### Searching for a 3×3 Square
 
-### 3. Vectorisable (SIMD)
+**Block 1: rows 0-1-2**
 
-| Instruction | Colonnes traitees simultanement |
+```
+AND(rows 0..2) = 29 & 31 & 31 = 0b11101 = 29
+```
+
+29 (`0b11101`) contains a run of 3 consecutive set bits (bits 2–4) → 3×3 square at (0, 0).
+
+**Block 2: rows 1-2-3**
+
+```
+AND(rows 1..3) = 31 & 31 & 23 = 0b10111 = 23
+```
+
+23 (`0b10111`) also contains a run of 3 consecutive set bits (bits 0–2) → 3×3 square at (1, 1).
+
+---
+
+## 5. Why This Method Is Ultra-Performant
+
+### 1. Bitwise ANDs are O(1)
+
+An AND across 64 columns = **1 CPU cycle**.
+
+### 2. No nested loops over the square
+
+We never explicitly iterate over the interior of a k×k square.
+
+### 3. SIMD-vectorizable
+
+| Instruction | Columns processed simultaneously |
 |-------------|----------------------------------|
 | AVX2        | 256                              |
 | AVX-512     | 512                              |
-| GPU         | milliers de threads              |
+| GPU         | thousands of threads             |
 
-### 4. Parfaitement parallelisable
+### 4. Embarrassingly parallel
 
-- Chaque bloc de k lignes est independant
-- Chaque taille k est independante
-- Chaque colonne est independante
+- Each block of k rows is independent
+- Each candidate size k is independent
+- Each column is independent
 
-### 5. Tres faible pression memoire
+### 5. Very low memory pressure
 
-On lit chaque ligne **une seule fois**.
-
----
-
-## 6. Implementation Rust (version compacte)
-
-```rust
-// TODO : inserer le code Rust ici
-```
+Each row is read **exactly once**.
 
 ---
 
-## 7. Plan de benchmarking
+## 6. Rust Implementation
 
-Nous allons comparer les approches DP classique et bitwise.
+See [`src/bitwise.rs`](src/bitwise.rs) for the full implementation:
 
-**Benchmarks prevus :**
+- `encode_matrix` — encodes `&[&[u8]]` into `Vec<Vec<u64>>` chunks
+- `find_largest_square_bitwise` — AND-table precomputation + consecutive-run search
+- `find_largest_square_dp` — classic DP reference implementation
 
-- tailles : 32x32 -> 4096x4096
-- densite de 1 variable
-- matrices adversariales
-- matrices aleatoires
-- matrices degenerees (lignes identiques)
-- matrices bruitees
+---
 
-**Mesures :**
+## 7. Benchmarking Plan
 
-- cycles CPU (via perf / RDTSC)
-- temps mur (std::time::Instant)
-- allocation memoire
+We compare the classic DP and bitwise approaches.
+
+**Planned benchmarks:**
+
+- sizes: 32×32 → 512×512 (Criterion, extendable to 4096×4096)
+- variable density of 1s
+- adversarial matrices (dense all-1)
+- random matrices (~50% density)
+- degenerate matrices (checkerboard — no 2×2 square)
+
+**Metrics:**
+
+- wall time (`criterion` with statistical analysis)
+- CPU cycles (via `perf` / RDTSC on Linux)
+- memory allocation
 - branch misprediction
-- vectorisation effective (via cargo-asm / perf stat)
+- effective vectorization (via `cargo-asm` / `perf stat`)
 
 ---
 
-## 8. Tests robustes
+## 8. Robust Testing
 
-Nous preparerons :
+Implemented:
 
-- tests unitaires (cas simples, cas limites)
-- tests property-based (via proptest)
-- tests de non-regression
-- tests fuzzing (via cargo-fuzz)
-- comparaison systematique avec la version DP pour valider la correction
+- unit tests (simple cases, edge cases, wide matrices > 64 cols, chunk-boundary squares)
+- property-based tests via [`proptest`](https://docs.rs/proptest) — validates bitwise == DP for random inputs
+- non-regression tests
+- planned: fuzzing via `cargo-fuzz`
 
 ---
 
-## 9. Objectif publication
+## 9. Publication Goal
 
-Le document final devra :
+The final write-up should:
 
-- expliquer clairement l'intuition
-- montrer la superiorite empirique
-- fournir des benchmarks reproductibles
-- inclure une analyse CPU detaillee
-- proposer une implementation Rust idiomatique
-- etre lisible par un public technique exigeant
+- clearly explain the intuition
+- demonstrate empirical superiority with real benchmark numbers
+- provide reproducible benchmarks (`cargo bench`)
+- include a detailed CPU analysis
+- present idiomatic Rust implementation
+- be accessible to a demanding technical audience
 
-**Plateformes visees :**
+**Target platforms:**
 
 - [Medium](https://medium.com)
 - [Dev.to](https://dev.to)
-- Reddit : r/rust + r/algorithms
+- Reddit: r/rust + r/algorithms
